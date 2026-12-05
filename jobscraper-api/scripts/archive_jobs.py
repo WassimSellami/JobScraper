@@ -113,7 +113,7 @@ def archive_old_jobs(
                 output,
                 deleted,
             )
-            return output
+            result = output
         finally:
             connection.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
 
@@ -122,6 +122,8 @@ def archive_old_jobs(
     with pool.connection() as connection:
         connection.autocommit = True
         connection.execute("VACUUM (ANALYZE) jobs")
+
+    return result
 
 
 def main() -> int:
