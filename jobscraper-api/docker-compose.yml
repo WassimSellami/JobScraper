@@ -3,5 +3,10 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    environment:
+      JOBS_ARCHIVE_DIR: /app/archive
+      JOBS_RETENTION_DAYS: "30"
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - /opt/jobscraper/archive:/app/archive
