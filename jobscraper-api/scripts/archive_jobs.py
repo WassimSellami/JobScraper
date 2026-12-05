@@ -67,19 +67,18 @@ def archive_old_jobs(
 
     with pool.connection() as connection:
         connection.autocommit = True
-        locked = connection.execute(
-            "SELECT pg_try_advisory_lock(%s)", (LOCK_ID,)
-        ).fetchone()[0]
-        if not locked:
+        lock_row = connection.execute(
+            "SELECT pg_try_advisory_lock(%s) AS locked", (LOCK_ID,)
+        ).fetchone()
+        if not lock_row or not lock_row["locked"]:
             LOG.info("Another archive run is already active; skipping")
             return None
 
         try:
-            count = int(
-                connection.execute(
-                    "SELECT count(*) FROM jobs WHERE updated_at < %s", (cutoff,)
-                ).fetchone()[0]
-            )
+            count_row = connection.execute(
+                "SELECT count(*) AS count FROM jobs WHERE updated_at < %s", (cutoff,)
+            ).fetchone()
+            count = int(count_row["count"])
             if count == 0:
                 LOG.info("No rows older than %s; nothing to archive", cutoff.isoformat())
                 return None
