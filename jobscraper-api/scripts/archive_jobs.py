@@ -67,14 +67,17 @@ def archive_old_jobs(
 
     with pool.connection() as connection:
         connection.autocommit = True
-        lock_row = connection.execute(
-            "SELECT pg_try_advisory_lock(%s) AS locked", (LOCK_ID,)
-        ).fetchone()
-        if not lock_row or not lock_row["locked"]:
-            LOG.info("Another archive run is already active; skipping")
-            return None
+        locked = False
 
         try:
+            lock_row = connection.execute(
+                "SELECT pg_try_advisory_lock(%s) AS locked", (LOCK_ID,)
+            ).fetchone()
+            locked = bool(lock_row and lock_row["locked"])
+            if not locked:
+                LOG.info("Another archive run is already active; skipping")
+                return None
+
             count_row = connection.execute(
                 "SELECT count(*) AS count FROM jobs WHERE updated_at < %s", (cutoff,)
             ).fetchone()
@@ -115,7 +118,8 @@ def archive_old_jobs(
             )
             result = output
         finally:
-            connection.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
+            if locked:
+                connection.execute("SELECT pg_advisory_unlock(%s)", (LOCK_ID,))
 
     # VACUUM runs outside the block above so the connection is not in a
     # transaction. Neon's autovacuum will also reclaim space over time.
